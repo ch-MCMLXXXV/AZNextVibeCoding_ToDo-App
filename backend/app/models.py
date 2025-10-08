@@ -1,6 +1,7 @@
 """
-Pydantic models for the ToDo application.
+Pydantic models for the ToDo application using Beanie ODM.
 """
+from beanie import Document
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from typing import Optional, List
 from datetime import datetime, date
@@ -40,31 +41,16 @@ class Status(str, Enum):
     COMPLETE = "complete"
 
 
-class User(BaseModel):
+class User(Document):
     """Complete User model with all fields.
 
-    Note: Email field should have a unique index in the database.
-    Create index with: db.users.create_index("email", unique=True)
+    Beanie automatically manages the _id field and indexes.
     """
-    id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     email: EmailStr = Field(..., description="User's email address")
     name: str = Field(..., min_length=1, max_length=100, description="User's full name")
     password_hash: str = Field(..., description="Hashed password")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-
-    model_config = ConfigDict(
-        populate_by_name=True,
-        arbitrary_types_allowed=True,
-        json_encoders={ObjectId: str},
-        json_schema_extra={
-            "example": {
-                "email": "user@example.com",
-                "name": "John Doe",
-                "password_hash": "hashed_password_here"
-            }
-        }
-    )
 
     def update_fields(self, **kwargs):
         """Update user fields and set updated_at timestamp."""
@@ -74,23 +60,49 @@ class User(BaseModel):
         self.updated_at = datetime.utcnow()
         return self
 
+    class Settings:
+        name = "users"
+        indexes = [
+            "email",  # Unique index on email
+        ]
 
-class UserResponse(User):
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "email": "user@example.com",
+                "name": "John Doe",
+                "password_hash": "hashed_password_here"
+            }
+        }
+
+
+class UserResponse(BaseModel):
     """User model for API responses (excludes password_hash)."""
-    password_hash: str = Field(exclude=True)
+    id: str = Field(alias="_id")
+    email: EmailStr
+    name: str
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
+            "example": {
+                "id": "507f1f77bcf86cd799439011",
+                "email": "user@example.com",
+                "name": "John Doe",
+                "created_at": "2024-01-01T00:00:00",
+                "updated_at": "2024-01-01T00:00:00"
+            }
+        }
+    )
 
 
-class Task(BaseModel):
+class Task(Document):
     """Task model with all fields.
 
-    Required database indexes:
-    - db.tasks.create_index([("user_id", 1), ("status", 1)])
-    - db.tasks.create_index([("user_id", 1), ("deadline", 1)])
-    - db.tasks.create_index([("user_id", 1), ("priority", 1)])
-    - db.tasks.create_index([("user_id", 1), ("label_ids", 1)])  # multikey
-    - db.tasks.create_index([("user_id", 1), ("status", 1), ("deadline", 1)])  # compound for listing
+    Beanie automatically manages indexes and the _id field.
     """
-    id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     user_id: PyObjectId = Field(..., description="ID of the user who owns this task")
     title: str = Field(..., min_length=1, max_length=200, description="Title of the task")
     description: Optional[str] = Field(None, max_length=1000, description="Description of the task")
@@ -101,11 +113,26 @@ class Task(BaseModel):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
-    model_config = ConfigDict(
-        populate_by_name=True,
-        arbitrary_types_allowed=True,
-        json_encoders={ObjectId: str},
-        json_schema_extra={
+    def update_fields(self, **kwargs):
+        """Update task fields and set updated_at timestamp."""
+        for field, value in kwargs.items():
+            if hasattr(self, field) and value is not None:
+                setattr(self, field, value)
+        self.updated_at = datetime.utcnow()
+        return self
+
+    class Settings:
+        name = "tasks"
+        indexes = [
+            [("user_id", 1), ("status", 1)],
+            [("user_id", 1), ("deadline", 1)],
+            [("user_id", 1), ("priority", 1)],
+            [("user_id", 1), ("label_ids", 1)],
+            [("user_id", 1), ("status", 1), ("deadline", 1)],
+        ]
+
+    class Config:
+        json_schema_extra = {
             "example": {
                 "user_id": "507f1f77bcf86cd799439011",
                 "title": "Complete project documentation",
@@ -116,47 +143,50 @@ class Task(BaseModel):
                 "label_ids": ["507f1f77bcf86cd799439012", "507f1f77bcf86cd799439013"]
             }
         }
+
+
+class TaskResponse(BaseModel):
+    """Task model for API responses."""
+    id: str = Field(alias="_id")
+    user_id: str
+    title: str
+    description: Optional[str]
+    priority: Priority
+    deadline: date
+    status: Status
+    label_ids: List[str]
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
+            "example": {
+                "id": "507f1f77bcf86cd799439011",
+                "user_id": "507f1f77bcf86cd799439010",
+                "title": "Complete project documentation",
+                "description": "Write comprehensive documentation for the API",
+                "priority": "High",
+                "deadline": "2024-01-15",
+                "status": "incomplete",
+                "label_ids": ["507f1f77bcf86cd799439012"],
+                "created_at": "2024-01-01T00:00:00",
+                "updated_at": "2024-01-01T00:00:00"
+            }
+        }
     )
 
-    def update_fields(self, **kwargs):
-        """Update task fields and set updated_at timestamp."""
-        for field, value in kwargs.items():
-            if hasattr(self, field) and value is not None:
-                setattr(self, field, value)
-        self.updated_at = datetime.utcnow()
-        return self
 
-
-class TaskResponse(Task):
-    """Task model for API responses."""
-    pass
-
-
-class Label(BaseModel):
+class Label(Document):
     """Label model with all fields.
 
-    Required database indexes:
-    - db.labels.create_index([("user_id", 1), ("normalized_name", 1)], unique=True)
+    Beanie automatically manages indexes and the _id field.
     """
-    id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     user_id: PyObjectId = Field(..., description="ID of the user who owns this label")
     name: str = Field(..., min_length=1, max_length=50, description="Name of the label (unique per user, case-insensitive)")
     color: Optional[str] = Field(None, max_length=7, pattern="^#[0-9A-Fa-f]{6}$", description="Hex color code for the label (e.g., #FF5733)")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-
-    model_config = ConfigDict(
-        populate_by_name=True,
-        arbitrary_types_allowed=True,
-        json_encoders={ObjectId: str},
-        json_schema_extra={
-            "example": {
-                "user_id": "507f1f77bcf86cd799439011",
-                "name": "Work",
-                "color": "#FF5733"
-            }
-        }
-    )
 
     def update_fields(self, **kwargs):
         """Update label fields and set updated_at timestamp."""
@@ -172,16 +202,53 @@ class Label(BaseModel):
         return self.name.lower().strip()
 
     @classmethod
-    def validate_name_uniqueness(cls, name: str, user_id: PyObjectId, exclude_id: Optional[PyObjectId] = None) -> bool:
+    async def validate_name_uniqueness(cls, name: str, user_id: PyObjectId, exclude_id: Optional[PyObjectId] = None) -> bool:
         """Validate that the label name is unique for the user (case-insensitive)."""
-        # This would typically be implemented in the database layer
-        # For now, we'll just return True as a placeholder
-        return True
+        normalized = name.lower().strip()
+        query = {"user_id": user_id, "name": {"$regex": f"^{normalized}$", "$options": "i"}}
+        if exclude_id:
+            query["_id"] = {"$ne": exclude_id}
+        existing = await cls.find_one(query)
+        return existing is None
+
+    class Settings:
+        name = "labels"
+        indexes = [
+            [("user_id", 1), ("name", 1)],  # Compound index for uniqueness per user
+        ]
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "user_id": "507f1f77bcf86cd799439011",
+                "name": "Work",
+                "color": "#FF5733"
+            }
+        }
 
 
-class LabelResponse(Label):
+class LabelResponse(BaseModel):
     """Label model for API responses."""
-    pass
+    id: str = Field(alias="_id")
+    user_id: str
+    name: str
+    color: Optional[str]
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        json_schema_extra={
+            "example": {
+                "id": "507f1f77bcf86cd799439011",
+                "user_id": "507f1f77bcf86cd799439010",
+                "name": "Work",
+                "color": "#FF5733",
+                "created_at": "2024-01-01T00:00:00",
+                "updated_at": "2024-01-01T00:00:00"
+            }
+        }
+    )
 
 
 class HealthCheck(BaseModel):

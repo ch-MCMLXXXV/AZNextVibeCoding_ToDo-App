@@ -58,10 +58,9 @@ async def root():
 async def health_check():
     """Health check endpoint."""
     try:
-        # Test database connection
-        from app.database import get_database
-        db = get_database()
-        await db.command("ping")
+        # Test database connection using Beanie
+        from app.database import db
+        await db.client.admin.command("ping")
 
         return HealthCheck(
             app_name=settings.app_name,
