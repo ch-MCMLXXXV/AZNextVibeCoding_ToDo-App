@@ -9,6 +9,7 @@ import logging
 from app.config import settings
 from app.database import connect_to_mongo, close_mongo_connection
 from app.models import HealthCheck
+from app.routes import users, tasks, labels
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -44,6 +45,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Include API routers
+app.include_router(users.router)
+app.include_router(tasks.router)
+app.include_router(labels.router)
+
 
 @app.get("/", response_model=HealthCheck)
 async def root():
@@ -58,10 +64,9 @@ async def root():
 async def health_check():
     """Health check endpoint."""
     try:
-        # Test database connection
-        from app.database import get_database
-        db = get_database()
-        await db.command("ping")
+        # Test database connection using Beanie
+        from app.database import db
+        await db.client.admin.command("ping")
 
         return HealthCheck(
             app_name=settings.app_name,
