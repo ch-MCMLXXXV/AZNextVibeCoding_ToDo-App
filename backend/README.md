@@ -4,14 +4,17 @@ A simple ToDo web application backend built with Python, FastAPI, and MongoDB.
 
 ## Features
 
-- FastAPI framework for high-performance API
-- MongoDB for data persistence
-- Pydantic models for data validation and serialization
-- Async/await support
-- Environment-based configuration with Pydantic Settings
-- Health check endpoints
-- CORS support
-- Python 3.13 compatible
+- **FastAPI framework** for high-performance async API
+- **Beanie ODM** for elegant MongoDB integration
+- **MongoDB** for data persistence with automatic indexing
+- **Pydantic models** for data validation and serialization
+- **Full CRUD API** for Users, Tasks, and Labels
+- **Organized architecture** with separate models and routes folders
+- **Environment-based configuration** with Pydantic Settings
+- **Production-ready CORS** configuration
+- **Interactive API docs** (Swagger UI & ReDoc)
+- **Health check endpoints**
+- **Python 3.13 compatible**
 
 ## Prerequisites
 
@@ -42,7 +45,13 @@ pip install -r requirements.txt
 
 ### 3. Environment Configuration
 
-The application uses environment variables for configuration. A `.env` file has been created with default values:
+The application uses environment variables for configuration. Create a `.env` file from the example:
+
+```bash
+cp env.example .env
+```
+
+Then edit `.env` with your settings:
 
 ```env
 # MongoDB Configuration
@@ -56,9 +65,16 @@ APP_VERSION=1.0.0
 DEBUG=True
 HOST=0.0.0.0
 PORT=8000
+
+# CORS Configuration
+CORS_ORIGINS=http://localhost:3000,http://localhost:3001
+CORS_ALLOW_CREDENTIALS=True
+CORS_ALLOW_METHODS=GET,POST,PUT,DELETE,OPTIONS,PATCH
+CORS_ALLOW_HEADERS=*
+CORS_MAX_AGE=600
 ```
 
-You can modify these values in the `.env` file as needed.
+See `CORS_SETUP.md` for detailed CORS configuration guide.
 
 ### 4. Start MongoDB
 
@@ -95,35 +111,104 @@ python -m app.main
 backend/
 ├── app/
 │   ├── __init__.py
-│   ├── main.py          # FastAPI application
-│   ├── config.py        # Configuration settings
-│   ├── database.py      # Database connection
-│   └── models.py        # Pydantic models
-├── .env                 # Environment variables
-├── .gitignore          # Git ignore file
-├── requirements.txt    # Python dependencies
-├── setup.py           # Setup script
-├── run.py             # Run script
-└── README.md          # This file
+│   ├── main.py              # FastAPI application entry point
+│   ├── config.py            # Configuration settings
+│   ├── database.py          # Database connection & Beanie initialization
+│   ├── models/              # Pydantic & Beanie models
+│   │   ├── __init__.py      # Model exports
+│   │   ├── base.py          # PyObjectId custom type
+│   │   ├── enums.py         # Priority & Status enums
+│   │   ├── user.py          # User models
+│   │   ├── task.py          # Task models
+│   │   ├── label.py         # Label models
+│   │   └── health_check.py  # Health check model
+│   └── routes/              # API route handlers
+│       ├── __init__.py      # Route exports
+│       ├── users.py         # User CRUD endpoints
+│       ├── tasks.py         # Task CRUD endpoints
+│       └── labels.py        # Label CRUD endpoints
+├── venv/                    # Virtual environment
+├── .env                     # Environment variables (create from env.example)
+├── env.example              # Example environment configuration
+├── .gitignore               # Git ignore file
+├── requirements.txt         # Python dependencies
+├── CORS_SETUP.md           # CORS configuration guide
+├── MIDDLEWARE_ARCHITECTURE.md # Middleware documentation
+└── README.md               # This file
 ```
 
 ## API Endpoints
 
-Currently, the following endpoints are available:
+### Health & Documentation
 
 - `GET /` - Root endpoint with basic health check
 - `GET /health` - Detailed health check including database status
+- `GET /docs` - Swagger UI interactive documentation
+- `GET /redoc` - ReDoc alternative documentation
+
+### Users (`/users`)
+
+- `POST /users/` - Create a new user
+- `GET /users/{user_id}` - Get user by ID
+- `GET /users/` - List all users (with pagination)
+- `PUT /users/{user_id}` - Update user information
+- `DELETE /users/{user_id}` - Delete a user
+- `GET /users/email/{email}` - Get user by email
+
+### Tasks (`/tasks`)
+
+- `POST /tasks/` - Create a new task
+- `GET /tasks/{task_id}` - Get task by ID
+- `GET /tasks/` - List tasks with filters (user_id, status, priority)
+- `PUT /tasks/{task_id}` - Update task information
+- `DELETE /tasks/{task_id}` - Delete a task
+- `GET /tasks/user/{user_id}/upcoming` - Get upcoming tasks
+- `GET /tasks/user/{user_id}/overdue` - Get overdue tasks
+
+### Labels (`/labels`)
+
+- `POST /labels/` - Create a new label
+- `GET /labels/{label_id}` - Get label by ID
+- `GET /labels/` - List labels with filters
+- `PUT /labels/{label_id}` - Update label information
+- `DELETE /labels/{label_id}` - Delete a label
+- `GET /labels/user/{user_id}` - Get all labels for a user
+- `GET /labels/user/{user_id}/search` - Search labels by name
+
+**Total: 26 endpoints**
+
+For detailed API documentation with request/response examples, visit http://localhost:8000/docs when the server is running.
+
+## CORS Configuration
+
+This project uses **FastAPI's built-in CORSMiddleware** for handling cross-origin requests. The CORS settings are fully configurable via environment variables:
+
+**Default Development Settings:**
+
+- Allowed Origins: `http://localhost:3000`, `http://localhost:3001`
+- Credentials: Allowed
+- Methods: GET, POST, PUT, DELETE, OPTIONS, PATCH
+- Headers: All allowed
+
+**For Production:**
+
+```env
+CORS_ORIGINS=https://yourdomain.com
+CORS_ALLOW_CREDENTIALS=True
+```
+
+See `CORS_SETUP.md` for complete configuration guide and security best practices.
 
 ## Next Steps
 
-This is the basic infrastructure. You can now:
-
-1. Add CRUD routes for ToDo items
-2. Implement authentication and authorization
-3. Add data validation and error handling
-4. Create unit tests
+1. ✅ ~~Add CRUD routes for ToDo items~~ (Completed)
+2. ✅ ~~Add data validation and error handling~~ (Completed)
+3. Implement authentication and authorization (JWT/OAuth2)
+4. Create unit and integration tests
 5. Add logging and monitoring
-6. Deploy to production
+6. Implement rate limiting
+7. Add database migrations
+8. Deploy to production
 
 ## Development
 
