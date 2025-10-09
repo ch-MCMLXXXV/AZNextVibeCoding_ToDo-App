@@ -15,7 +15,7 @@ os.environ["TESTING"] = "1"
 # Set test environment variables before importing app
 # This prevents the .env file from being loaded and allows us to control test configuration
 # Use Atlas connection if available, otherwise fallback to localhost
-os.environ["MONGODB_URL"] = os.environ.get("TEST_MONGODB_URL", "mongodb+srv://cjharris1985_db_user:H6mcwBfqQfluxiba@cluster0.tapltdd.mongodb.net/todo_app")
+os.environ["MONGODB_URL"] = os.environ.get("TEST_MONGODB_URL",)
 os.environ["DATABASE_NAME"] = "todo_test_db"
 os.environ["APP_NAME"] = "ToDo API"
 os.environ["APP_VERSION"] = "1.0.0"
