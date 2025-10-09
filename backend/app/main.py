@@ -37,12 +37,15 @@ app = FastAPI(
 )
 
 # Add CORS middleware
+# Using FastAPI's built-in CORSMiddleware - the best choice for FastAPI applications
+# Configured via environment variables for security and flexibility
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Configure this properly for production
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.cors_origins,
+    allow_credentials=settings.cors_allow_credentials,
+    allow_methods=settings.cors_allow_methods,
+    allow_headers=settings.cors_allow_headers,
+    max_age=settings.cors_max_age,
 )
 
 # Include API routers
